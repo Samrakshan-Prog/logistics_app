@@ -1,0 +1,163 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Shopping Cart</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+    <h2 class="diiv">Shopping Cart</h2>
+    <div class="diiv" id="cartItems"></div>
+    <button id="placeAllBtn">Place All Orders</button>
+
+
+
+<script>
+async function renderCart() {
+  const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+  const container = document.getElementById('cartItems');
+
+  if (!cart.length) {
+    container.innerHTML = "<p>Your cart is empty.</p>";
+    return;
+  }
+
+  try {
+    // Fetch product details
+    const productIds = cart.map(item => item.product_id);
+    const res = await fetch('/api/products?ids=' + productIds.join(','));
+    const products = await res.json();
+
+    // Render cart items
+    container.innerHTML = cart.map(item => {
+      const product = products.find(p => p.product_id === item.product_id) || {};
+      return `
+        <div class="cart-item">
+          <img src="${product.image_url || '../images/placeholder.png'}" alt="${product.name || item.name}"/>
+          <div class="cart-details">
+            <h4>${product.name || item.name}</h4>
+            <p class="in-stock">In stock</p>
+            <p class="meta">Eligible for FREE Shipping</p>
+            <div class="cart-actions">
+              <div class="qty-box">
+                <button class="decBtn" data-id="${item.product_id}">-</button>
+                <input type="number" min="1" value="${item.qty}" data-id="${item.product_id}" class="qtyInput"/>
+                <button class="incBtn" data-id="${item.product_id}">+</button>
+              </div>
+              <button class="removeBtn" data-id="${item.product_id}">Delete</button>
+            </div>
+          </div>
+          <div class="cart-price">
+            <span class="deal">₹${(product.price || item.price) * item.qty}</span><br/>
+            <span class="mrp">₹${product.price || item.price}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    attachCartEventListeners();
+
+  } catch (err) {
+    console.error("Error loading cart:", err);
+    container.innerHTML = "<p>Failed to load cart items.</p>";
+  }
+}
+
+// Attach event listeners to dynamic cart items
+function attachCartEventListeners() {
+  // Quantity input change
+  document.querySelectorAll('.qtyInput').forEach(inp => {
+    inp.addEventListener('change', (e) => {
+      const id = Number(e.target.dataset.id);
+      const qty = Number(e.target.value);
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+      const item = cart.find(i => i.product_id === id);
+      if (item) item.qty = qty > 0 ? qty : 1;
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+    });
+  });
+
+  // Plus button
+  document.querySelectorAll('.incBtn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = Number(e.target.dataset.id);
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+      const item = cart.find(i => i.product_id === id);
+      if (item) item.qty++;
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+    });
+  });
+
+  // Minus button
+  document.querySelectorAll('.decBtn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = Number(e.target.dataset.id);
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+      const item = cart.find(i => i.product_id === id);
+      if (item && item.qty > 1) item.qty--;
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+    });
+  });
+
+  // Remove button
+  document.querySelectorAll('.removeBtn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = Number(e.target.dataset.id);
+      let cart = JSON.parse(localStorage.getItem('cart') || '[]');
+      cart = cart.filter(i => i.product_id !== id);
+      localStorage.setItem('cart', JSON.stringify(cart));
+      renderCart();
+    });
+  });
+}
+
+// Place All Orders button
+document.getElementById('placeAllBtn').addEventListener('click', async () => {
+  const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+  if (!cart.length) {
+    alert('Cart is empty!');
+    return;
+  }
+
+  const token = localStorage.getItem('token');
+  if (!token) {
+    alert('Please login first');
+    location.href = '/pages/login.html';
+    return;
+  }
+
+  const total_amount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+  try {
+    const res2 = await fetch('/api/orders/place', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json', 
+        Authorization: 'Bearer ' + token 
+      },
+      body: JSON.stringify({ items: cart, total_amount })
+    });
+
+    const d = await res2.json();
+    if (d.order_id) {
+      alert('Order placed successfully! Order ID: ' + d.order_id);
+      localStorage.removeItem('cart');
+      location.href = '/pages/customerDashboard.html';
+    } else {
+      alert(d.error || 'Failed to place order');
+    }
+  } catch (err) {
+    console.error(err);
+    alert('Failed to place order');
+  }
+});
+
+// Initial render
+renderCart();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Register</title>
+  <link rel="stylesheet" href="../assets/css/style.css" />
+</head>
+<body>
+  <div class="form-container">
+    <h2>Register</h2>
+    <form id="r">
+      <input id="name" placeholder="Name" />
+      <input id="email" placeholder="Email" />
+      <input id="phone" placeholder="Phone" />
+      <select id="role">
+        <option value="Customer">Customer</option>
+        <option value="DeliveryAgent">DeliveryAgent</option>
+      </select>
+      <input id="password" placeholder="Password" />
+      <button>Register</button>
+    </form>
+    <script>
+      document.getElementById('r').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = {
+          name: document.getElementById('name').value,
+          email: document.getElementById('email').value,
+          phone: document.getElementById('phone').value,
+          role: document.getElementById('role').value,
+          password: document.getElementById('password').value,
+        };
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+        const d = await res.json();
+        if (d.user_id) {
+          alert('Registered');
+          location.href = '/pages/login.html';
+        } else {
+          alert(d.error || 'fail');
+        }
+      });
+    </script>
+  </div>
+</body>
+</html>

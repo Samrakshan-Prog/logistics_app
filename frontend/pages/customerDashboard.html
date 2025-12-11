@@ -1,0 +1,367 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Customer Dashboard</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar" id="sidebar">
+    <h3>Categories</h3>
+    <label><input type="checkbox" class="category" value="all" checked> All</label>
+    <label><input type="checkbox" class="category" value="products"> Products</label>
+    <label><input type="checkbox" class="category" value="steels"> Steels</label>
+    <label><input type="checkbox" class="category" value="cosmetics"> Cosmetics</label>
+
+  </div>
+
+  <!-- Main Content -->
+  <div class="main" id="mainContent">
+    <header class="topbar">
+      
+      <div class="logo">Vasavi</div>
+      <input type="text" id="searchBar" placeholder="">
+      <div class="actions">
+        <a class="hello" href="/index.html">Home</a>
+        <span class="track-icon" onclick="toggleView()">🔍</span>
+        <a href="/pages/cart.html">
+  <span class="cart-icon" style="text-decoration: none;">🛒</span>
+</a>
+
+
+      </div>
+    </header>
+    <br />
+   <div class="dashboard-header">
+    <h2>DASHBOARD</h2>
+    
+  <button onclick="toggleSidebar()">Sort</button>
+  
+</div>
+<br />
+<div class="dashboard-card">
+  <br />
+  <h2  style="color: black;" id="welcomeMsg"></h2>
+  <br />
+</div>
+
+<div class="diiv" id="productsSection">
+<br/>
+<div id ="steelSection">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3>Steel Products</h3>
+    <button class="toggle-btn" onclick="toggleSection('steelGrid', this)">Show More</button>
+  </div>
+  <br />
+  <div class="products-grid" id="steelGrid"></div>
+</div>
+<br />
+<div class="diiv" id="plasticSection">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3>Plastic Products</h3>
+    <button class="toggle-btn" onclick="toggleSection('plasticGrid', this)">Show More</button>
+  </div>
+  <br />
+
+  <div class="products-grid" id="plasticGrid"></div>
+</div>
+
+<br />
+<div class="diiv" id="cosmeticsSection">
+  <div style="display:flex; justify-content:space-between; align-items:center;">
+    <h3>Cosmetics</h3>
+    <button class="toggle-btn" onclick="toggleSection('cosmeticsGrid', this)">Show More</button>
+  </div>
+  <br />
+  <div class="products-grid" id="cosmeticsGrid"></div>
+</div>
+</div>
+
+    <!-- Orders section (hidden by default) -->
+    <div id="myorders" class="hidden"></div>
+    <a class="hello" href="customerDashboard.html">Back</a>
+  </div>
+
+  <script>
+  // Show welcome + customer name
+document.addEventListener("DOMContentLoaded", () => {
+  const userStr = localStorage.getItem("user");
+  let welcomeText;
+
+  try {
+    const user = userStr ? JSON.parse(userStr) : null;
+
+    if (user && user.name) {
+      welcomeText = `Welcome Back, ${user.name.toUpperCase()}.<br>Buy more and win exciting gifts`;
+    } else {
+      welcomeText = "Welcome, Customer";
+    }
+
+    document.getElementById("welcomeMsg").innerHTML = welcomeText;
+  } catch (err) {
+    console.error("Error parsing user from localStorage:", err);
+    document.getElementById("welcomeMsg").textContent = "Welcome, Customer";
+  }
+});
+
+
+
+
+let showingOrders = false;
+
+function toggleSidebar() {
+  document.getElementById("sidebar").classList.toggle("show");
+}
+
+// Close sidebar when clicking outside
+document.addEventListener("click", function(event) {
+  const sidebar = document.getElementById("sidebar");
+  const toggleBtn = event.target.closest("button[onclick='toggleSidebar()']");
+
+  // if sidebar is open, click is outside sidebar, and not on the toggle button → close
+  if (sidebar.classList.contains("show") &&
+      !sidebar.contains(event.target) &&
+      !toggleBtn) {
+    sidebar.classList.remove("show");
+  }
+});
+
+ async function loadProducts() {
+  const res = await fetch('/api/products');
+  const items = await res.json();
+
+  // Clear old
+  document.getElementById('steelGrid').innerHTML = "";
+  document.getElementById('plasticGrid').innerHTML = "";
+  document.getElementById('cosmeticsGrid').innerHTML = "";
+
+  items.forEach(p => {
+    const card = `
+      <a href="/pages/place_order_plastic.html?product_id=${p.product_id}" class="card-link">
+        <div class="card product-item">
+          <img src="${p.image_url || 'https://via.placeholder.com/300x140?text=' + encodeURIComponent(p.name)}"/>
+          <h5>${p.name}</h5>
+          <p>₹${p.price}</p>
+        </div>
+      </a>
+    `;
+
+    if (p.category.toLowerCase() === "steel") {
+      document.getElementById('steelGrid').innerHTML += card;
+    } else if (p.category.toLowerCase() === "plastic") {
+      document.getElementById('plasticGrid').innerHTML += card;
+    } else if (p.category.toLowerCase() === "cosmetics") {
+      document.getElementById('cosmeticsGrid').innerHTML += card;
+    }
+  });
+
+  // set heights for each grid
+  setInitialHeight('steelGrid');
+  setInitialHeight('plasticGrid');
+  setInitialHeight('cosmeticsGrid');
+}
+
+ const searchBar = document.getElementById('searchBar');
+  const placeholderText = "Search the products...";
+  const typingSpeed = 200; // 200ms per letter (~5s for full text)
+
+  function loopTyping() {
+    let index = 0;
+    function type() {
+      if (index <= placeholderText.length) {
+        searchBar.setAttribute('placeholder', placeholderText.slice(0, index));
+        index++;
+        setTimeout(type, typingSpeed);
+      } else {
+        setTimeout(() => {
+          index = 0;
+          searchBar.setAttribute('placeholder', "");
+          type();
+        }, 1000); // 1s pause before restarting
+      }
+    }
+    type();
+  }
+
+  loopTyping();
+
+
+
+function setInitialHeight(gridId, visibleCount = 5) {
+  const grid = document.getElementById(gridId);
+  const cards = grid.querySelectorAll('.product-item');
+  if (!cards.length) return;
+
+  // Wait until images are loaded
+  let loadedCount = 0;
+  cards.forEach(card => {
+    const img = card.querySelector("img");
+    if (img.complete) loadedCount++;
+    else img.onload = () => { loadedCount++; };
+  });
+
+  const checkLoaded = setInterval(() => {
+    if (loadedCount === cards.length) {
+      clearInterval(checkLoaded);
+
+      const cardWidth = cards[0].offsetWidth;
+      const cardHeight = cards[0].offsetHeight;
+      const gridStyle = getComputedStyle(grid);
+      const gap = parseInt(gridStyle.gap) || 20;
+
+      // number of columns
+      const cols = Math.max(1, Math.floor(grid.offsetWidth / (cardWidth + gap)));
+
+      // rows needed to show only `visibleCount`
+      const rows = Math.ceil(visibleCount / cols);
+      const collapsedHeight = rows * (cardHeight + gap);
+
+      grid.dataset.collapsedHeight = collapsedHeight + "px";
+
+      // start collapsed
+      grid.style.maxHeight = grid.dataset.collapsedHeight;
+    }
+  }, 50);
+}
+
+function toggleSection(gridId, btn) {
+  const grid = document.getElementById(gridId);
+
+  if (grid.classList.contains("expanded")) {
+    // → Collapse
+    setInitialHeight(gridId);
+    grid.style.maxHeight = grid.dataset.collapsedHeight;
+    grid.classList.remove("expanded");
+    btn.textContent = "Show More";
+  } else {
+    // → Expand
+    grid.style.maxHeight = grid.scrollHeight + "px";
+    grid.classList.add("expanded");
+    btn.textContent = "Show Less";
+  }
+}
+
+
+
+window.addEventListener('resize', () => {
+  ['steelGrid', 'plasticGrid', 'cosmeticsGrid'].forEach(gridId => {
+    setInitialHeight(gridId);
+  });
+});
+
+
+
+
+
+   // Load orders (updated)
+async function loadOrders() {
+  const token = localStorage.getItem('token');
+  if (!token) {
+    location.href = '/pages/login.html';
+    return;
+  }
+
+  const res = await fetch('/api/orders', {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+  const rows = await res.json();
+
+  const ordersDiv = document.getElementById('myorders');
+
+  if (!rows.length) {
+    ordersDiv.innerHTML = `<p>No orders found.</p>`;
+    return;
+  }
+
+  ordersDiv.innerHTML = rows.map(o => `
+    <div style="background:#fff; padding:12px; margin:8px; border-radius:6px; margin-top:8px;">
+      <b>Order ID: ${o.order_id}</b><br>
+      <p><strong>Products:</strong> ${o.products}</p>
+      <p><strong>Total Items:</strong> ${o.total_qty}</p>
+      <p><strong>Total Amount:</strong> ₹${o.total_amount}</p>
+      <p><strong>Status:</strong> ${o.status}</p>
+      <small>Ordered at: ${new Date(o.created_at).toLocaleString()}</small><br><br>
+      <a href="/pages/trackOrder.html?order_id=${o.order_id}">Track Order</a>
+    </div>
+  `).join('');
+}
+
+    // Toggle between Orders and categories
+    function toggleView() {
+      showingOrders = !showingOrders;
+
+      const productsSection = document.getElementById('productsSection');
+      const ordersDiv       = document.getElementById('myorders');
+
+      if (showingOrders) {
+        productsSection.classList.add('hidden');
+        ordersDiv.classList.remove('hidden');
+        loadOrders();
+      } else {
+        ordersDiv.classList.add('hidden');
+        applyFilters();
+      }
+    }
+
+    // Apply category filters
+ function applyFilters() {
+  if (showingOrders) return;
+
+  const allChecked      = document.querySelector('input[value="all"]').checked;
+  const productsChecked = document.querySelector('input[value="products"]').checked;
+  const steelsChecked   = document.querySelector('input[value="steels"]').checked;
+  const cosmeticsChecked = document.querySelector('input[value="cosmetics"]').checked;
+
+
+  const steelSection     = document.getElementById('steelSection');
+  const plasticSection   = document.getElementById('plasticSection');
+  const cosmeticsSection = document.getElementById('cosmeticsSection');
+
+  if (allChecked) {
+    steelSection.classList.remove('hidden');
+    plasticSection.classList.remove('hidden');
+    cosmeticsSection.classList.remove('hidden');
+  } else {
+    steelSection.classList.toggle('hidden', !steelsChecked);
+    plasticSection.classList.toggle('hidden', !productsChecked);
+    cosmeticsSection.classList.toggle('hidden',!cosmeticsChecked);
+  }
+}
+
+
+
+    document.querySelectorAll('.category').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const allBox = document.querySelector('input[value="all"]');
+        if (cb.value === 'all' && cb.checked) {
+          document.querySelectorAll('.category').forEach(c => { if (c.value !== 'all') c.checked = false; });
+        } else if (cb.value !== 'all' && cb.checked) {
+          allBox.checked = false;
+        }
+        const noneChecked = [...document.querySelectorAll('.category')].filter(c => c.value !== 'all').every(c => !c.checked);
+        if (noneChecked) allBox.checked = true;
+        applyFilters();
+      });
+    });
+
+// Search filter
+document.getElementById('searchBar').addEventListener('input', function() {
+  const searchValue = this.value.toLowerCase();
+  document.querySelectorAll('.product-item').forEach(item => {
+    const name = item.querySelector('h5').textContent.toLowerCase(); // changed from h3 to h5
+    item.style.display = name.includes(searchValue) ? "" : "none";
+  });
+});
+
+ // after products load:
+loadProducts().then(() => {
+  setInitialHeight('steelGrid');
+  setInitialHeight('plasticGrid');
+  setInitialHeight('cosmeticsGrid');
+  applyFilters();
+});
+  </script>
+  
+</body>
+</html>

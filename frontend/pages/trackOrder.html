@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Track Order</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+</head>
+
+<body>
+    <main class="container">
+        <div id="content"></div>
+    </main>
+    <script>
+    function qs(n) { return new URLSearchParams(location.search).get(n); }
+
+async function load() {
+  const id = qs('order_id');
+  const token = localStorage.getItem('token');
+
+  const res = await fetch('/api/orders/' + id, {
+    headers: { Authorization: 'Bearer ' + token }
+  });
+
+  const d = await res.json();
+  const order = d.order;
+  const items = d.items;
+
+  const statusFlow = ["PLACED", "CONFIRMED", "PICKED", "IN_TRANSIT", "DELIVERED"];
+  const currentIndex = statusFlow.indexOf(order.status);
+
+  const progressHTML = statusFlow.map((step, index) => `
+    <div class="step">
+      <div class="dot ${index <= currentIndex ? 'active' : ''}"></div>
+      <div class="label">${step.replace("_", " ")}</div>
+      ${index < statusFlow.length - 1 ? `<div class="line ${index < currentIndex ? 'active' : ''}"></div>` : ""}
+    </div>
+  `).join('');
+
+  const itemsHTML = items.map(i => `
+    <div>${i.name} x ${i.qty}</div>
+  `).join('');
+
+  document.getElementById('content').innerHTML = `
+    <h2>Order #${order.order_id}</h2>
+    <div class="progress-container">${progressHTML}</div>
+
+    <h3>Items</h3>
+    ${itemsHTML}
+    <br><br>
+    <button onclick="history.back()">Back</button>
+  `;
+}
+
+load();
+setInterval(load, 10000); // auto refresh every 10 sec to see updates live
+</script>
+</body>
+
+</html>

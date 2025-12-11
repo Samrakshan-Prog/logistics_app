@@ -1,0 +1,166 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Place Order</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+  <style>
+    /* New styles for Place Order */
+    .product-container {
+      display: flex;
+      gap: 20px;
+      background: #f9f9f9;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      max-width: 900px;
+      margin: 40px auto;
+    }
+
+    .product-image {
+      flex: 1;
+      max-width: 300px;
+    }
+
+    .product-image img {
+      width: 100%;
+      border-radius: 12px;
+      object-fit: cover;
+    }
+
+    .product-details {
+      flex: 2;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .product-details h2 {
+      margin: 0;
+      font-size: 1.8rem;
+      color: #111;
+    }
+
+    .product-details p {
+      margin: 0;
+      color: #333;
+    }
+
+    .product-actions {
+      display: flex;
+      gap: 15px;
+      margin-top: 20px;
+    }
+
+    .product-actions button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+
+    #placeBtn {
+      background-color: #ff5722;
+      color: #fff;
+    }
+
+    #cartBtn {
+      background-color: #ffc107;
+      color: #111;
+    }
+
+    .product-actions button:hover {
+      opacity: 0.9;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div id="c"></div>
+  </main>
+
+  <script>
+    async function load() {
+      const id = new URLSearchParams(location.search).get('product_id');
+      const res = await fetch('/api/products/' + id);
+      const p = await res.json();
+
+      document.getElementById('c').innerHTML = `
+        <div class="product-container">
+          <div class="product-image">
+            <img src="${p.image_url || '/assets/images/placeholder.png'}" alt="${p.name}">
+          </div>
+          <div class="product-details">
+            <h2>${p.name}</h2>
+            <p><strong>Price:</strong> ₹${p.price}</p>
+            <p><strong>Description:</strong> ${p.description || 'No description available'}</p>
+            <label>
+              Quantity:
+              <input id="qty" type="number" value="1" min="1" style="width:60px; margin-left:5px;">
+            </label>
+            <div class="product-actions">
+              <button id="placeBtn">Place Order</button>
+              <button id="cartBtn">Add to Cart</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Place order
+      document.getElementById('placeBtn').addEventListener('click', async () => {
+        await placeOrder([{
+          product_id: p.product_id,
+          qty: Number(document.getElementById('qty').value),
+          price: p.price
+        }]);
+      });
+
+      // Add to cart
+      document.getElementById('cartBtn').addEventListener('click', () => {
+        const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+        const qty = Number(document.getElementById('qty').value);
+
+        const index = cart.findIndex(item => item.product_id === p.product_id);
+        if (index >= 0) {
+          cart[index].qty += qty;
+        } else {
+          cart.push({ product_id: p.product_id, name: p.name, price: p.price, qty });
+        }
+
+        localStorage.setItem('cart', JSON.stringify(cart));
+        alert('Added to cart!');
+      });
+    }
+
+    async function placeOrder(items) {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        alert('Please login first');
+        location.href = '/pages/login.html';
+        return;
+      }
+
+      const total_amount = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      const res2 = await fetch('/api/orders/place', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ items, total_amount })
+      });
+
+      const d = await res2.json();
+      if (d.order_id) {
+        alert('Order placed successfully! Order ID: ' + d.order_id);
+        localStorage.removeItem('cart');
+        location.href = '/pages/customerDashboard.html';
+      } else {
+        alert(d.error || 'Failed to place order');
+      }
+    }
+
+    load();
+  </script>
+</body>
+</html>

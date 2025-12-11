@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Login</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+  <div class="form-container">
+    <h2>Login</h2>
+    <form id="loginForm">
+      <input id="email" placeholder="Email" required/>
+      <input id="password" type="password" placeholder="Password" required/>
+      <button type="submit">Login</button>
+    </form>
+  </div>
+
+  <script>
+    
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const d = await res.json();
+
+        if (d.token) {
+          localStorage.setItem('token', d.token);
+          localStorage.setItem('user', JSON.stringify(d.user));
+          alert('Logged in');
+
+          if (d.user.role === 'Admin') {
+            location.href = '/pages/adminDashboard.html';
+          } else if (d.user.role === 'DeliveryAgent') {
+            location.href = '/pages/deliveryDashboard.html';
+          } else {
+            location.href = '/pages/customerDashboard.html';
+          }
+        } else {
+          alert(d.error || 'Login failed');
+        }
+      } catch (err) {
+        alert('Error: ' + err.message);
+      }
+    });
+  </script>
+</body>
+</html>

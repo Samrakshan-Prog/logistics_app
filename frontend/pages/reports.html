@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+
+<head>
+    <meta charset="utf-8" />
+    <title>Reports</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+</head>
+
+<body>
+    <main class="container">
+        <h2>Sales (last 30 days)</h2>
+        <div id="r"></div>
+    </main>
+    <script>async function load() { const token = localStorage.getItem('token'); const res = await fetch('/api/reports/sales', { headers: { Authorization: 'Bearer ' + token } }); const rows = await res.json(); document.getElementById('r').innerHTML = rows.map(r => `<div style="background:#fff;padding:8px;margin:6px;border-radius:6px">${r.date} - ${r.orders} orders - ₹${r.total_sales}</div>`).join(''); } load();</script>
+</body>
+
+</html>

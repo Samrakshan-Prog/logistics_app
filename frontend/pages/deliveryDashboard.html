@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Delivery Dashboard</title>
+  <link rel="stylesheet" href="../assets/css/style.css"/>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">📦 Delivery Panel</div>
+</header>
+
+<main class="container">
+  <h2>My Deliveries</h2>
+  <div id="list"></div>
+</main>
+
+<script>
+
+async function loadDeliveries() {
+  const token = localStorage.getItem("agent_token");
+
+  const res = await fetch("/api/delivery", {
+    headers: { Authorization: "Bearer " + token }
+  });
+
+  const rows = await res.json();
+
+  document.getElementById("list").innerHTML = rows.map(d => `
+    <div style="background:#fff;padding:14px;margin:10px;border-radius:8px;border:1px solid #ddd">
+      <b>Delivery #${d.delivery_id}</b><br>
+      <p><strong>Status:</strong> ${d.status}</p>
+      <p><strong>Products:</strong> ${d.products}</p>
+      <p><strong>Qty:</strong> ${d.total_qty}</p>
+      <p><strong>To:</strong> ${d.customer_name} (${d.customer_phone})</p>
+      <button onclick="viewOrder(${d.order_id})">View Order</button><br><br>
+      ${getButtons(d)}
+    </div>
+  `).join('');
+}
+
+function viewOrder(id) {
+  location.href = `/pages/trackOrder.html?order_id=${id}`;
+}
+
+async function updateDelivery(id, status) {
+  const token = localStorage.getItem("agent_token");
+
+  await fetch(`/api/delivery/${id}/status`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + token
+    },
+    body: JSON.stringify({ status })
+  });
+
+  loadDeliveries();
+}
+
+loadDeliveries();
+
+</script>
+
+</body>
+</html>

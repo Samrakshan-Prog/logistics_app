@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Manage Orders</title>
+    <link rel="stylesheet" href="../assets/css/style.css" />
+  </head>
+  <body>
+    <main class="container">
+      <h2>Orders</h2>
+      <div id="grid"></div>
+    </main>
+    <script>
+      async function loadOrders() {
+  const token = localStorage.getItem('token');
+
+  if (!token) {
+    document.getElementById('grid').innerHTML =
+      '<p>Authentication token not found. Please log in.</p>';
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/orders', {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!res.ok) {
+      throw new Error(`HTTP error! Status: ${res.status}`);
+    }
+
+    const orders = await res.json();
+
+    if (!orders.length) {
+      document.getElementById('grid').innerHTML =
+        '<p>No orders found.</p>';
+      return;
+    }
+
+    document.getElementById('grid').innerHTML = orders
+      .map(
+        (o) => `
+        <div style="background:#fff;padding:14px;margin:10px;border-radius:8px;border:1px solid #ddd">
+          <b>Order ID: ${o.order_id}</b><br>
+          <p><strong>Customer:</strong> ${o.customer_name || 'Unknown'}</p>
+          <p><strong>Products:</strong> ${o.products}</p>
+          <p><strong>Total Items:</strong> ${o.total_qty}</p>
+          <p><strong>Total Amount:</strong> ₹${o.total_amount}</p>
+          <p><strong>Status:</strong> ${o.status}</p>
+          <small><strong>Ordered on:</strong> ${new Date(o.created_at).toLocaleString()}</small>
+          <br><br>
+          <button onclick="updateStatus(${o.order_id}, 'CONFIRMED')">Confirm</button>
+          <button onclick="updateStatus(${o.order_id}, 'IN_TRANSIT')">On the way</button>
+          <button onclick="updateStatus(${o.order_id}, 'DELIVERED')">Delivered</button>
+          <button onclick="updateStatus(${o.order_id}, 'CANCELLED')" style="background:red;color:white;border:none">Cancel</button>
+        </div>
+      `
+      )
+      .join('');
+  } catch (error) {
+    console.error('Failed to load orders:', error);
+    document.getElementById('grid').innerHTML =
+      `<p>Error loading orders: ${error.message}</p>`;
+  }
+}
+
+
+      loadOrders();
+    </script>
+  </body>
+</html>
